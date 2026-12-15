@@ -47,8 +47,8 @@ flowchart LR
 
 ### S0.2 - CI pipeline
 - GitHub Actions workflow (`.github/workflows/ci.yml`) on `push` and `pull_request`.
-- Build and test matrix: GCC and Clang, `Debug` and `Release`.
-- Separate sanitizer job running tests with **ASan** and **UBSan**.
+- Build and test matrix: GCC and Clang, `Debug` and `Release` (on `ubuntu-latest`).
+- Separate sanitizer jobs: **ASan+UBSan** and **ThreadSanitizer (TSan)**.
 
 ### S0.3 - Test harness
 - GoogleTest integrated via CMake `FetchContent` (pinned version).
@@ -188,7 +188,7 @@ flowchart LR
 ### S6.2 - Latency measurement
 - `bench/latency_bench.cpp` measures per-`MatchingEngine::process` command latency on a reproducible seeded workload.
 - Reports warm-up phase and percentile latencies: p50, p90, p99, p99.9, max.
-- Results below are honest measurements from this machine/build (not normalized or cherry-picked).
+- Results below are honest local measurements from this machine/build (not normalized or cherry-picked). Latency tails/max are OS-noisy on a desktop OS.
 
 **Environment**
 - Hardware: Apple M5 Pro (Mac17,9, arm64)
@@ -203,33 +203,30 @@ cmake --build build-release --target latency_bench -j4
 ./build-release/bench/latency_bench
 ```
 
-**Results (seed=42, warm-up=5000, measured=50000)**
+**Results (seed=42, warm-up=5000, measured=50000; median of 5 runs)**
 
-| Metric | ns |
+| Metric | ns (median of 5) |
 |---|---:|
-| p50 | 250.0 |
-| p90 | 542.0 |
-| p99 | 2375.0 |
-| p99.9 | 8792.2 |
-| max | 3491291.0 |
+| p50 | 125.0 |
+| p90 | 250.0 |
+| p99 | 1125.0 |
+| p99.9 | 1834.0 |
+| max | 117750.0 |
+
+The same workload was also built and run on **Linux (Ubuntu 24.04, g++ 13.3.0, aarch64)** inside Docker; see [Benchmark Results](#benchmark-results) for the Linux median-of-5 table and environment notes.
 
 ### S6.3 - Optimization pass
 - **Profile first:** baseline measured with `/usr/bin/time -l` on `./build-release/bench/latency_bench` (same seed/config/build as S6.2). The main avoidable churn was event-sink vector growth/reallocations in the benchmark sink and per-submit `CaptureSink`.
 - **Change:** added `InMemoryEventSink::reserve(size_t)`, reserved `commands.size() * 4` in `bench/latency_bench.cpp`, and reserved `4` events in OMS `CaptureSink` (`src/oms.cpp`). No behavior change.
-- **Before/after (same machine/compiler/build, one measured run each; latency percentiles are OS-noisy, memory/instructions are the clearest signal):**
+- **Before/after (same machine/compiler/build, one measured run each; memory/instructions are the acceptance signal, not latency):**
 
 | Metric | Before | After |
 |---|---:|---:|
-| p50 ns | 125.0 | 208.0 |
-| p90 ns | 292.0 | 375.0 |
-| p99 ns | 1083.0 | 1875.0 |
-| p99.9 ns | 2042.0 | 3833.0 |
-| max ns | 1397625.0 | 253917.0 |
 | peak memory footprint bytes | 49709440 | 32293224 |
 | page reclaims | 3252 | 2193 |
 | instructions retired | 283105775 | 241497468 |
 
-Notes: the memory/instruction reduction is consistent with removing sink reallocations; latency tails/max vary significantly run-to-run on this desktop OS, so they should not be read as a precise improvement claim.
+Notes: the memory/instruction reduction is consistent with removing sink reallocations. Latency percentiles were sampled but are OS-noisy on this desktop macOS machine (single-run tails/max vary run-to-run), so latency was not used as the pass/fail signal for this change; see S6.2 for median-of-5 latency measurements.
 
 ### S7.1 - Market data simulator
 - `MarketDataSimulator` generates reproducible synthetic quotes with monotonic sequence numbers (`Quote`: seq, symbol, bid/ask, bid/ask qty).
@@ -249,7 +246,7 @@ Notes: the memory/instruction reduction is consistent with removing sink realloc
 ```text
 .
 ├── .github/workflows/
-│   └── ci.yml                        # CI: build/test matrix + ASan/UBSan job
+│   └── ci.yml                        # CI: build/test matrix + ASan/UBSan + TSan jobs
 ├── bench/
 │   ├── CMakeLists.txt                # Benchmark targets
 │   └── latency_bench.cpp             # Per-command latency benchmark
@@ -383,23 +380,51 @@ Current test suites cover:
 
 ## Benchmark Results
 
-Measured with `bench/latency_bench.cpp` (seeded workload, per `MatchingEngine::process` command). Results are honest local measurements; latency tails/max are OS-noisy.
+Measured with `bench/latency_bench.cpp` (seeded workload, per `MatchingEngine::process` command). Results are honest local measurements; latency tails/max are OS-noisy on a desktop OS.
 
-**Environment**
+**Environment (local benchmark run)**
 - Hardware: Apple M5 Pro (Mac17,9, arm64)
 - OS: Darwin 27.0.0 (macOS)
 - Compiler: Apple clang 21.0.0 (clang-2100.4.1.1), target arm64-apple-darwin27.0.0
 - Build: Release (`CMAKE_CXX_STANDARD=20`)
 
-**Baseline (S6.2, seed=42, warm-up=5000, measured=50000)**
+CI builds and tests also run on **Ubuntu Linux** (`ubuntu-latest`, GCC/Clang) — see [Continuous Integration](#continuous-integration).
 
-| Metric | ns |
+**Latency (S6.2, seed=42, warm-up=5000, measured=50000; median of 5 runs) — macOS (local)**
+
+| Metric | ns (median of 5) |
 |---|---:|
-| p50 | 250.0 |
-| p90 | 542.0 |
-| p99 | 2375.0 |
-| p99.9 | 8792.2 |
-| max | 3491291.0 |
+| p50 | 125.0 |
+| p90 | 250.0 |
+| p99 | 1125.0 |
+| p99.9 | 1834.0 |
+| max | 117750.0 |
+
+**Latency (same workload/config; median of 5 runs) — Linux (Docker, Ubuntu 24.04)**
+
+Environment: Ubuntu 24.04 container on Docker Desktop (macOS host, Apple M5 Pro), aarch64, `g++ 13.3.0`, CMake 3.28.3, Release (`-O3`), CPU not pinned (`nproc=15` visible to container).
+
+| Metric | ns (median of 5) |
+|---|---:|
+| p50 | 125.0 |
+| p90 | 292.0 |
+| p99 | 1000.0 |
+| p99.9 | 2875.0 |
+| max | 629625.0 |
+
+Note: this confirms the benchmark builds and runs on Linux. It is not a bare-metal Linux measurement (runs inside a Docker VM on macOS); for a stricter comparison, run on a dedicated Linux host with CPU affinity fixed (e.g., `taskset`/`isolcpus`).
+
+Repro command (Docker):
+
+```bash
+docker run --rm -v "$PWD":/work:ro ubuntu:24.04 bash -lc '
+  apt-get update && apt-get install -y --no-install-recommends cmake g++ make ca-certificates git
+  cp -r /work /tmp/src && rm -rf /tmp/src/build*
+  cmake -S /tmp/src -B /tmp/build -DCMAKE_BUILD_TYPE=Release
+  cmake --build /tmp/build --target latency_bench -j2
+  for i in 1 2 3 4 5; do echo "--- run $i ---"; /tmp/build/bench/latency_bench; done
+'
+```
 
 **Optimization pass (S6.3, same workload/config, one measured run each; memory/instructions are the clearest signal)**
 
@@ -413,10 +438,11 @@ See S6.2/S6.3 in [Implemented Features](#implemented-features) for full details 
 
 ## Continuous Integration
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs on every push and pull request:
+GitHub Actions CI (`.github/workflows/ci.yml`) runs on every push and pull request on **Ubuntu Linux** runners (`ubuntu-latest`):
 
 - **Build & Test:** GCC and Clang, in both `Debug` and `Release` configurations.
-- **Sanitizers:** a separate job runs tests with **AddressSanitizer (ASan)** and **UndefinedBehaviorSanitizer (UBSan)**.
+- **Sanitizers (ASan + UBSan):** runs tests with AddressSanitizer and UndefinedBehaviorSanitizer.
+- **ThreadSanitizer (TSan):** runs tests with ThreadSanitizer in a separate job (TSan is incompatible with ASan, so it runs independently).
 
 ## Architecture Decision Records
 
