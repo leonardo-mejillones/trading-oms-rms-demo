@@ -203,15 +203,15 @@ cmake --build build-release --target latency_bench -j4
 ./build-release/bench/latency_bench
 ```
 
-**Results (seed=42, warm-up=5000, measured=50000; median of 5 runs)**
+**Results (seed=42, warm-up=5000, measured=50000; median of 10 runs)**
 
-| Metric | ns (median of 5) |
+| Metric | ns (median of 10) |
 |---|---:|
 | p50 | 125.0 |
-| p90 | 250.0 |
-| p99 | 1125.0 |
-| p99.9 | 1834.0 |
-| max | 117750.0 |
+| p90 | 208.5 |
+| p99 | 896.0 |
+| p99.9 | 1521.0 |
+| max | 95041.5 |
 
 The same workload was also built and run on **Linux (Ubuntu 24.04, g++ 13.3.0, aarch64)** inside Docker; see [Benchmark Results](#benchmark-results) for the Linux median-of-5 table and environment notes.
 
@@ -226,7 +226,7 @@ The same workload was also built and run on **Linux (Ubuntu 24.04, g++ 13.3.0, a
 | page reclaims | 3252 | 2193 |
 | instructions retired | 283105775 | 241497468 |
 
-Notes: the memory/instruction reduction is consistent with removing sink reallocations. Latency percentiles were sampled but are OS-noisy on this desktop macOS machine (single-run tails/max vary run-to-run), so latency was not used as the pass/fail signal for this change; see S6.2 for median-of-5 latency measurements.
+Notes: the memory/instruction reduction is consistent with removing sink reallocations. Latency percentiles were sampled but are OS-noisy on this desktop macOS machine (single-run tails/max vary run-to-run), so latency was not used as the pass/fail signal for this change; see S6.2 for median-of-10 latency measurements.
 
 ### S7.1 - Market data simulator
 - `MarketDataSimulator` generates reproducible synthetic quotes with monotonic sequence numbers (`Quote`: seq, symbol, bid/ask, bid/ask qty).
@@ -390,15 +390,15 @@ Measured with `bench/latency_bench.cpp` (seeded workload, per `MatchingEngine::p
 
 CI builds and tests also run on **Ubuntu Linux** (`ubuntu-latest`, GCC/Clang) — see [Continuous Integration](#continuous-integration).
 
-**Latency (S6.2, seed=42, warm-up=5000, measured=50000; median of 5 runs) — macOS (local)**
+**Latency (S6.2, seed=42, warm-up=5000, measured=50000; median of 10 runs) — macOS (local)**
 
-| Metric | ns (median of 5) |
+| Metric | ns (median of 10) |
 |---|---:|
 | p50 | 125.0 |
-| p90 | 250.0 |
-| p99 | 1125.0 |
-| p99.9 | 1834.0 |
-| max | 117750.0 |
+| p90 | 208.5 |
+| p99 | 896.0 |
+| p99.9 | 1521.0 |
+| max | 95041.5 |
 
 **Latency (same workload/config; median of 5 runs) — Linux (Docker, Ubuntu 24.04)**
 
