@@ -213,7 +213,7 @@ cmake --build build-release --target latency_bench -j4
 | p99.9 | 1521.0 |
 | max | 95041.5 |
 
-The same workload was also built and run on **Linux (Ubuntu 24.04, g++ 13.3.0, aarch64)** inside Docker; see [Benchmark Results](#benchmark-results) for the Linux median-of-5 table and environment notes.
+The same workload was also built and run on **Linux (Ubuntu 24.04, g++ 13.3.0, aarch64)** inside Docker; see [Benchmark Results](#benchmark-results) for the Linux median-of-10 table and environment notes.
 
 ### S6.3 - Optimization pass
 - **Profile first:** baseline measured with `/usr/bin/time -l` on `./build-release/bench/latency_bench` (same seed/config/build as S6.2). The main avoidable churn was event-sink vector growth/reallocations in the benchmark sink and per-submit `CaptureSink`.
@@ -400,17 +400,17 @@ CI builds and tests also run on **Ubuntu Linux** (`ubuntu-latest`, GCC/Clang) �
 | p99.9 | 1521.0 |
 | max | 95041.5 |
 
-**Latency (same workload/config; median of 5 runs) — Linux (Docker, Ubuntu 24.04)**
+**Latency (same workload/config; median of 10 runs) — Linux (Docker, Ubuntu 24.04)**
 
 Environment: Ubuntu 24.04 container on Docker Desktop (macOS host, Apple M5 Pro), aarch64, `g++ 13.3.0`, CMake 3.28.3, Release (`-O3`), CPU not pinned (`nproc=15` visible to container).
 
-| Metric | ns (median of 5) |
+| Metric | ns (median of 10) |
 |---|---:|
 | p50 | 125.0 |
 | p90 | 292.0 |
-| p99 | 1000.0 |
-| p99.9 | 2875.0 |
-| max | 629625.0 |
+| p99 | 958.0 |
+| p99.9 | 2792.0 |
+| max | 576374.5 |
 
 Note: this confirms the benchmark builds and runs on Linux. It is not a bare-metal Linux measurement (runs inside a Docker VM on macOS); for a stricter comparison, run on a dedicated Linux host with CPU affinity fixed (e.g., `taskset`/`isolcpus`).
 
